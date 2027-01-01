@@ -1,0 +1,6 @@
+.mod{max-width:760px}
+.mod img.thumb{width:100%;max-width:533px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;margin:0 0 14px;background:#1c1c1c}
+.mod h1{font-size:1.6rem;margin:0 0 8px;line-height:1.5}
+.mod .desc{white-space:pre-line;color:#cfcfcf;max-width:65ch;margin:0 0 16px}
+.mod .btn{display:inline-block}
+.mod .download{padding:12px 34px;font-size:1.1rem}

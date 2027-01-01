@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Legend4CJ - الرئيسية</title>
+<link rel="icon" href="/image/fav.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="/assets/assets.css">
+<style>
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .toolbar input{flex:1;min-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg2);color:var(--fg);font-family:inherit;font-size:14px;outline:none}
+  .toolbar input:focus{border-color:var(--accent)}
+  .toolbar button{padding:10px 18px;border:0;border-radius:8px;background:var(--accent);color:#05130a;font-family:inherit;font-weight:700;cursor:pointer;font-size:14px}
+  .toolbar select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg2);color:var(--fg);font-family:inherit;font-size:14px;outline:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+  .card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg2);display:block;color:var(--fg)}
+  .card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#1c1c1c}
+  .card .t{padding:10px 12px;font-weight:600;font-size:14px;line-height:1.6}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .pager{display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+  .pager a,.pager span{min-width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:14px;color:var(--fg);background:var(--bg2)}
+  .pager span.cur{background:var(--accent);color:#05130a;border-color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+<div class="layout">
+  <aside class="side" id="site-sidebar" aria-label="القائمة الجانبية"></aside>
+  <main>
+    <div class="toolbar">
+      <input id="q" type="text" placeholder="ابحث في المودات...">
+      <button id="searchBtn" type="button">بحث</button>
+      <select id="sort" aria-label="الترتيب">
+        <option value="desc">الأحدث</option>
+        <option value="asc">الأقدم</option>
+      </select>
+    </div>
+    <div id="grid" class="grid"></div>
+    <div id="pager" class="pager"></div>
+  </main>
+</div>
+<div id="site-footer"></div>
+<script src="/assets/assets.js"></script>
+<script>
+(function(){
+  var YEARS = [2027];
+  var PAGE_SIZE = 10;
+  var $ = function(id){ return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var page = Math.max(1, parseInt(params.get('page')||'1',10)||1);
+  var q = (params.get('q')||'').trim();
+  var sort = params.get('sort')==='asc' ? 'asc' : 'desc';
+  $('q').value = q;
+  $('sort').value = sort;
+
+  function el(tag,props){return Object.assign(document.createElement(tag),props)}
+  function setParams(p){
+    var u = new URL(location.href);
+    u.search = '';
+    if(p.page>1) u.searchParams.set('page',p.page);
+    if(p.q) u.searchParams.set('q',p.q);
+    if(p.sort && p.sort!=='desc') u.searchParams.set('sort',p.sort);
+    history.replaceState(null,'',u.toString());
+  }
+  function cardFor(m, year){
+    var a = el('a',{className:'card',href:'/'+year+'/'+m.n+'.html'});
+    var img = el('img',{alt:m.t||'',loading:'lazy'});
+    img.onerror=function(){img.onerror=null;img.src='/image/0.png'};
+    img.src = m.p || '/image/0.png';
+    var t = el('div',{className:'t',textContent:m.t||'بدون عنوان'});
+    a.appendChild(img); a.appendChild(t);
+    return a;
+  }
+  function renderPager(totalPages){
+    var p = $('pager'); p.innerHTML='';
+    if(totalPages<=1) return;
+    for(var i=1;i<=totalPages;i++){
+      var node;
+      if(i===page) node = el('span',{className:'cur',textContent:String(i)});
+      else {
+        node = el('a',{href:'#',textContent:String(i)});
+        node.addEventListener('click', (function(num){ return function(e){ e.preventDefault(); page=num; render(); }; })(i));
+      }
+      p.appendChild(node);
+    }
+  }
+  var allMods = [];
+  function load(){
+    $('grid').innerHTML='<div class="empty">جارٍ التحميل…</div>';
+    Promise.all(YEARS.map(function(y){
+      return fetch('/data/'+y+'.json')
+        .then(function(r){ if(!r.ok) return []; return r.json(); })
+        .then(function(arr){ return (Array.isArray(arr)?arr:[]).map(function(m){ return Object.assign({_year:y},m); }); })
+        .catch(function(){ return []; });
+    })).then(function(results){
+      var merged = [];
+      var sortedYears = YEARS.slice().sort(function(a,b){return b-a});
+      sortedYears.forEach(function(y){ merged = merged.concat(results[YEARS.indexOf(y)]); });
+      allMods = merged;
+      render();
+    });
+  }
+  function render(){
+    var list = allMods.slice();
+    if(q){
+      var qq = q.toLowerCase();
+      list = list.filter(function(m){ return (String(m.t||'')+' '+String(m.d||'')).toLowerCase().indexOf(qq)!==-1; });
+    }
+    list.sort(function(a,b){
+      if(a._year!==b._year) return (b._year-a._year);
+      return (Number(b.n)||0)-(Number(a.n)||0);
+    });
+    if(sort==='asc') list.reverse();
+    var total = list.length;
+    var totalPages = Math.max(1, Math.ceil(total/PAGE_SIZE));
+    if(page>totalPages) page=totalPages;
+    var slice = list.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+    var grid = $('grid'); grid.innerHTML='';
+    if(!slice.length){ grid.innerHTML='<div class="empty">لا توجد نتائج</div>'; }
+    else slice.forEach(function(m){ grid.appendChild(cardFor(m, m._year)); });
+    renderPager(totalPages);
+    setParams({page:page,q:q,sort:sort});
+  }
+  $('searchBtn').addEventListener('click', function(){ q = $('q').value.trim(); page = 1; render(); });
+  $('q').addEventListener('keydown', function(e){ if(e.key==='Enter'){ $('searchBtn').click(); } });
+  $('sort').addEventListener('change', function(){ sort = $('sort').value; page=1; render(); });
+  load();
+})();
+</script>
+</body>
+</html>
